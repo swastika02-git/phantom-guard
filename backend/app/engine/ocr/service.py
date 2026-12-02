@@ -68,8 +68,9 @@ def process_screenshot_in_memory(
         )
 
     # 3. Verify image integrity and prevent polyglot / decompression exploits
+    buffer = io.BytesIO(image_bytes)
+    img: Optional[Image.Image] = None
     try:
-        buffer = io.BytesIO(image_bytes)
         with Image.open(buffer) as img_check:
             img_check.verify()
 
@@ -88,6 +89,70 @@ def process_screenshot_in_memory(
                 timestamp=now_iso,
             )
 
+        # 4. Check OCR availability (Never simulate fake OCR success)
+        if not tesseract_available:
+            return AnalyzeImageResponse(
+                status="ocr_unavailable",
+                extracted_text=None,
+                analysis_result=None,
+                message="Native Tesseract OCR engine is not detected on this server host. Please paste the conversation text into the text scanner for analysis.",
+                tesseract_detected=False,
+                timestamp=now_iso,
+            )
+
+        # 5. Execute OCR Extraction
+        try:
+            # Convert to RGB to ensure compatibility
+            if img.mode != "RGB":
+                rgb_img = img.convert("RGB")
+            else:
+                rgb_img = img
+
+            extracted_text = pytesseract.image_to_string(rgb_img).strip()
+
+            if not extracted_text:
+                return AnalyzeImageResponse(
+                    status="no_text_detected",
+                    extracted_text="",
+                    analysis_result=None,
+                    message="No legible text was detected in the uploaded image.",
+                    tesseract_detected=True,
+                    timestamp=now_iso,
+                )
+
+            # 6. Pass extracted text through the hybrid detection engine
+            language = identify_language(extracted_text)
+            flags, rule_penalty = default_rule_evaluator.evaluate(extracted_text, language)
+            ml_prob = ml_classifier.predict_scam_probability(extracted_text)
+
+            analysis_result = aggregate_risk_assessment(
+                text=extracted_text,
+                language=language,
+                flags=flags,
+                rule_penalty=rule_penalty,
+                ml_probability=ml_prob,
+            )
+
+            return AnalyzeImageResponse(
+                status="success",
+                extracted_text=extracted_text,
+                analysis_result=analysis_result,
+                message="Text successfully extracted and analyzed.",
+                tesseract_detected=True,
+                timestamp=now_iso,
+            )
+
+        except Exception as e:
+            logger.error(f"OCR execution failure: {e}")
+            return AnalyzeImageResponse(
+                status="ocr_unavailable",
+                extracted_text=None,
+                analysis_result=None,
+                message=f"OCR execution encountered an error: {str(e)}",
+                tesseract_detected=True,
+                timestamp=now_iso,
+            )
+
     except Exception as e:
         logger.warning(f"Corrupted or invalid image uploaded: {e}")
         return AnalyzeImageResponse(
@@ -98,65 +163,13 @@ def process_screenshot_in_memory(
             tesseract_detected=tesseract_available,
             timestamp=now_iso,
         )
-
-    # 4. Check OCR availability (Correction 4: Never simulate fake OCR success)
-    if not tesseract_available:
-        return AnalyzeImageResponse(
-            status="ocr_unavailable",
-            extracted_text=None,
-            analysis_result=None,
-            message="Native Tesseract OCR engine is not detected on this server host. Please paste the conversation text into the text scanner for analysis.",
-            tesseract_detected=False,
-            timestamp=now_iso,
-        )
-
-    # 5. Execute OCR Extraction
-    try:
-        # Convert to RGB to ensure compatibility
-        if img.mode != "RGB":
-            img = img.convert("RGB")
-
-        extracted_text = pytesseract.image_to_string(img).strip()
-
-        if not extracted_text:
-            return AnalyzeImageResponse(
-                status="no_text_detected",
-                extracted_text="",
-                analysis_result=None,
-                message="No legible text was detected in the uploaded image.",
-                tesseract_detected=True,
-                timestamp=now_iso,
-            )
-
-        # 6. Pass extracted text through the hybrid detection engine
-        language = identify_language(extracted_text)
-        flags, rule_penalty = default_rule_evaluator.evaluate(extracted_text, language)
-        ml_prob = ml_classifier.predict_scam_probability(extracted_text)
-
-        analysis_result = aggregate_risk_assessment(
-            text=extracted_text,
-            language=language,
-            flags=flags,
-            rule_penalty=rule_penalty,
-            ml_probability=ml_prob,
-        )
-
-        return AnalyzeImageResponse(
-            status="success",
-            extracted_text=extracted_text,
-            analysis_result=analysis_result,
-            message="Text successfully extracted and analyzed.",
-            tesseract_detected=True,
-            timestamp=now_iso,
-        )
-
-    except Exception as e:
-        logger.error(f"OCR execution failure: {e}")
-        return AnalyzeImageResponse(
-            status="ocr_unavailable",
-            extracted_text=None,
-            analysis_result=None,
-            message=f"OCR execution encountered an error: {str(e)}",
-            tesseract_detected=True,
-            timestamp=now_iso,
-        )
+    finally:
+        if img is not None:
+            try:
+                img.close()
+            except Exception:
+                pass
+        try:
+            buffer.close()
+        except Exception:
+            pass

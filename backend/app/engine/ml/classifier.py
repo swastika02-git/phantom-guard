@@ -10,6 +10,7 @@ class ScamMLClassifier:
         self.vectorizer = None
         self.classifier = None
         self.is_loaded = False
+        self.model_version = "baseline-v1.0"
         self._load_model()
 
     def _load_model(self):
@@ -42,7 +43,12 @@ class ScamMLClassifier:
 
         try:
             vec = self.vectorizer.transform([text])
-            prob = self.classifier.predict_proba(vec)[0, 1]
+            classes_list = list(self.classifier.classes_)
+            if 1 in classes_list:
+                scam_idx = classes_list.index(1)
+            else:
+                scam_idx = 1
+            prob = self.classifier.predict_proba(vec)[0, scam_idx]
             return float(prob)
         except Exception as e:
             logger.error(f"Error during ML inference: {e}")

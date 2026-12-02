@@ -23,6 +23,18 @@ export const ScannerTab: React.FC<ScannerTabProps> = ({
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(null);
   const [manualOcrText, setManualOcrText] = useState('');
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+        {errorMsg && (
+          <div style={{
+            backgroundColor: '#FFE5E5',
+            color: '#B00020',
+            padding: '10px 14px',
+            borderRadius: '8px',
+            marginBottom: '12px',
+          }}>
+            <strong>Error:</strong> {errorMsg}
+          </div>
+        )}
   const [ocrNotice, setOcrNotice] = useState<string | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
 
@@ -91,6 +103,7 @@ export const ScannerTab: React.FC<ScannerTabProps> = ({
   // Perform Analysis (Tries FastAPI backend first, with resilient fallback)
   const handleAnalyze = async () => {
     setIsAnalyzing(true);
+    setErrorMsg(null);
     onAnalyzeStart();
 
     // Mode 1: Message
@@ -107,6 +120,9 @@ export const ScannerTab: React.FC<ScannerTabProps> = ({
         return;
       } catch (err) {
         console.warn('Backend Text API notice, using fallback:', err);
+        setErrorMsg(err instanceof Error ? err.message : String(err));
+        setIsAnalyzing(false);
+        return;
       }
     }
 
@@ -177,7 +193,7 @@ export const ScannerTab: React.FC<ScannerTabProps> = ({
     // 2. Client-side heuristic fallback
     await new Promise((res) => setTimeout(res, 800));
 
-    const inputContent = mode === 'message' ? textContent : mode === 'link' ? urlContent : manualOcrText;
+    const inputContent = mode === 'link' ? urlContent : manualOcrText;
     const flags = [];
     let score = 12;
     let verdict = 'Looks calm';
@@ -277,7 +293,7 @@ export const ScannerTab: React.FC<ScannerTabProps> = ({
             'Continue exercising routine caution with unverified sources.',
           ],
       disclaimer: 'This score is an automated security indicator. Please verify independently before taking financial actions.',
-      analysisType: mode === 'message' ? 'text' : mode === 'link' ? 'url' : 'screenshot',
+      analysisType: mode === 'link' ? 'url' : 'screenshot',
       submittedContentSnippet: inputContent.slice(0, 160),
       timestamp: new Date().toLocaleTimeString(),
     };
@@ -378,7 +394,17 @@ export const ScannerTab: React.FC<ScannerTabProps> = ({
         </button>
       </div>
 
-      {/* Main Input Card */}
+      {errorMsg && (
+          <div style={{
+            backgroundColor: '#FFE5E5',
+            color: '#B00020',
+            padding: '10px 14px',
+            borderRadius: '8px',
+            marginBottom: '12px',
+          }}>
+            <strong>Error:</strong> {errorMsg}
+          </div>
+        )}
       <div
         className="glass-card"
         style={{

@@ -74,7 +74,18 @@ def aggregate_risk_assessment(
         else:
             recommendations.append("Verify the sender's identity through an independent, official phone number.")
 
-    confidence = 0.90 if len(flags) > 0 else 0.85
+    # Heuristic agreement indicator:
+    # When ML probability is present, calculate decision boundary margin combined with rule corroboration.
+    # Note: This is an uncalibrated heuristic confidence indicator, not a statistical confidence interval.
+    if ml_probability is not None:
+        margin = abs(ml_probability - 0.5) * 2.0  # [0.0, 1.0] distance from decision boundary
+        flag_weight = min(0.3, len(flags) * 0.1)
+        heuristic_conf = 0.50 + (margin * 0.35) + flag_weight
+        confidence = round(min(0.95, max(0.50, heuristic_conf)), 2)
+        model_version = "hybrid-baseline-v1.0+rule-v1"
+    else:
+        confidence = 0.85 if len(flags) > 0 else 0.70
+        model_version = "rule-engine-v1.0"
 
     return AnalyzeTextResponse(
         score=final_score,
@@ -82,10 +93,10 @@ def aggregate_risk_assessment(
         verdict_level=verdict_level,
         language=language,
         confidence=confidence,
-        model_version="rule-engine-v1.0",
+        model_version=model_version,
         analysis_status="success",
         flags=flags,
         recommendations=recommendations,
-        disclaimer="This score is a probabilistic risk indicator, not a definitive legal determination. Please verify independently.",
+        disclaimer="This score is an automated risk indicator based on heuristic and ML patterns, not a definitive legal determination. Please verify independently.",
         timestamp=datetime.now(timezone.utc).isoformat(),
     )

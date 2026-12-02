@@ -1,0 +1,65 @@
+[
+  {
+    "id": "english_simple",
+    "description": "Standard English phishing/urgency message",
+    "input": "Hello World! Claim your prize now.",
+    "expected_norm": "hello world! claim your prize now.",
+    "expected_hash": "bf23d87c3c1857c9b86a69e76ea043d9328975af9b7dc758cb766a008dd52256"
+  },
+  {
+    "id": "english_multispace_newlines",
+    "description": "English message with tabs, newlines, and irregular whitespace",
+    "input": "  Hello   World!   Claim  your   prize now.  \n\t\r",
+    "expected_norm": "hello world! claim your prize now.",
+    "expected_hash": "bf23d87c3c1857c9b86a69e76ea043d9328975af9b7dc758cb766a008dd52256"
+  },
+  {
+    "id": "english_unicode_compatibility",
+    "description": "Unicode compatibility characters (ligature fi and fullwidth letters)",
+    "input": "\ufb01nancial \uff28\uff45\uff4c\uff4c\uff4f",
+    "expected_norm": "financial hello",
+    "expected_hash": "ae365b1241040e64fc673cdcedbe353ce31b974b30d1a1d97c36f9db25632c30"
+  },
+  {
+    "id": "hindi_devanagari",
+    "description": "Pure Hindi text in Devanagari script",
+    "input": "नमस्ते दुनिया! तुरंत संपर्क करें।",
+    "expected_norm": "नमस्ते दुनिया! तुरंत संपर्क करें।",
+    "expected_hash": "60bc89433658c349ae171042e2c92a10c1affefba3a52f1bbc19087ae1c1343f"
+  },
+  {
+    "id": "hindi_nukta_composed",
+    "description": "Hindi Devanagari using precomposed nukta characters (U+0958)",
+    "input": "\u0958\u0932\u092e \u0915\u093f\u0924\u093e\u092c",
+    "expected_norm": "क़लम किताब",
+    "expected_hash": "a6160ab79f207b639316347f1b0288262a12d41a8876664b8b44e5cdffa53531"
+  },
+  {
+    "id": "hindi_nukta_decomposed",
+    "description": "Hindi Devanagari using decomposed base + combining nukta (U+0915 U+093C)",
+    "input": "\u0915\u093c\u0932\u092e \u0915\u093f\u0924\u093e\u092c",
+    "expected_norm": "क़लम किताब",
+    "expected_hash": "a6160ab79f207b639316347f1b0288262a12d41a8876664b8b44e5cdffa53531"
+  },
+  {
+    "id": "hinglish_urgency",
+    "description": "Common Hinglish banking scam prompt with Latin transliteration",
+    "input": "Aapka bank account block hone wala hai! Turant KYC karein.",
+    "expected_norm": "aapka bank account block hone wala hai! turant kyc karein.",
+    "expected_hash": "dddb0d7c36ade13359d73b54f09f1cffb9d1edc72facf2edeb65042dd4e53e47"
+  },
+  {
+    "id": "empty_string",
+    "description": "Empty input string returns SHA-256 digest of empty string",
+    "input": "",
+    "expected_norm": "",
+    "expected_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "id": "whitespace_only",
+    "description": "Whitespace-only input including non-breaking spaces (U+00A0) normalizes to empty string",
+    "input": "   \t  \n\r \u00a0 ",
+    "expected_norm": "",
+    "expected_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  }
+]

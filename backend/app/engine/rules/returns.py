@@ -7,8 +7,8 @@ RETURNS_PATTERNS = [
     r"\b(100%\s*guaranteed|guaranteed\s+returns?|double\s+your\s+money|risk\s*-?\s*free|daily\s+profit|daily\s+payouts?|assured\s+returns?|200%\s+profit)\b",
     # Hinglish patterns
     r"\b(paisa\s+double|paise\s+double|paishe\s+double|double\s+ho\s+jayega|guaranteed\s+return\s+hai|ghar\s+baithe\s+kamaye|rozana\s+kamaye|paisa\s+hi\s+paisa)\b",
-    # Hindi Devanagari patterns
-    r"(गारंटीड\s+रिटर्न|पैसा\s+डबल|दोगुना\s+हो\s+जाएगा|घर\s+बैठे\s+कमाएं|निश्चित\s+लाभ|बिना\s+जोखिम)",
+    # Hindi Devanagari patterns with Unicode-aware character boundaries
+    r"(?<![\w\u0900-\u097F])(गारंटीड\s+रिटर्न|पैसा\s+डबल|दोगुना\s+हो\s+जाएगा|घर\s+बैठे\s+कमाएं|निश्चित\s+लाभ|बिना\s+जोखिम)(?![\w\u0900-\u097F])",
 ]
 
 COMBINED_RETURNS_REGEX = re.compile("|".join(RETURNS_PATTERNS), re.IGNORECASE)

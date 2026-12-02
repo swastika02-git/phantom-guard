@@ -43,7 +43,7 @@ async def analyze_text(request: AnalyzeTextRequest) -> AnalyzeTextResponse:
     )
 
     if ml_classifier.is_loaded:
-        response.model_version = "hybrid-baseline-v1.0"
+        response.model_version = f"hybrid-{ml_classifier.model_version}+rule-v1"
 
     # Privacy-conscious logging: Never logs raw user message content
     logger.info(

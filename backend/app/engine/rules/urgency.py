@@ -7,8 +7,8 @@ URGENCY_PATTERNS = [
     r"\b(immediately|urgent|urgently|within\s+\d+\s*(?:hours?|hrs?|mins?|minutes?)|action\s+required|last\s+chance|account\s+will\s+be\s+blocked\s+today|power\s+cut\s+tonight)\b",
     # Hinglish patterns
     r"\b(turant|jaldi|jaldi\s+karo|block\s+hone\s+wala\s+hai|band\s+ho\s+jayega|aaj\s+hi|abhi\s+karo|samapt\s+hone\s+wala|disconnect\s+hogi)\b",
-    # Hindi Devanagari patterns
-    r"(तुरंत|जल्दी\s+करें|तत्काल|आज\s+रात|बंद\s+होने\s+वाला|काट\s+दिया\s+जाएगा)",
+    # Hindi Devanagari patterns with Unicode-aware character boundaries
+    r"(?<![\w\u0900-\u097F])(तुरंत|जल्दी\s+करें|तत्काल|आज\s+रात|बंद\s+होने\s+वाला|काट\s+दिया\s+जाएगा)(?![\w\u0900-\u097F])",
 ]
 
 COMBINED_URGENCY_REGEX = re.compile("|".join(URGENCY_PATTERNS), re.IGNORECASE)

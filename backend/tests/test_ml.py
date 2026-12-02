@@ -34,6 +34,6 @@ def test_hybrid_scoring_in_api():
     response = client.post("/api/v1/analyze/text", json=payload)
     assert response.status_code == 200
     data = response.json()
-    assert data["model_version"] == "hybrid-baseline-v1.0"
+    assert data["model_version"] == "hybrid-baseline-v1.0+rule-v1"
     assert data["score"] >= 65
     assert data["verdict_level"] == "danger"

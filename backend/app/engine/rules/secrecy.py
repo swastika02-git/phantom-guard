@@ -7,8 +7,8 @@ SECRECY_PATTERNS = [
     r"\b(do\s+not\s+(?:tell|inform|share\s+with)\s+(?:anyone|your\s+family|bank\s+officials)|strictly\s+confidential\s+task|keep\s+this\s+secret)\b",
     # Hinglish patterns
     r"\b(kisi\s+ko\s+mat\s+batana|ghar\s+walo\s+ko\s+mat\s+batao|kisi\s+se\s+share\s+mat\s+karo|gupt\s+rakho)\b",
-    # Hindi Devanagari patterns
-    r"(किसी\s+को\s+मत\s+बताना|परिवार\s+को\s+न\s+बताएं|गोपनीय\s+रखें)",
+    # Hindi Devanagari patterns with Unicode-aware character boundaries
+    r"(?<![\w\u0900-\u097F])(किसी\s+को\s+मत\s+बताना|परिवार\s+को\s+न\s+बताएं|गोपनीय\s+रखें)(?![\w\u0900-\u097F])",
 ]
 
 COMBINED_SECRECY_REGEX = re.compile("|".join(SECRECY_PATTERNS), re.IGNORECASE)

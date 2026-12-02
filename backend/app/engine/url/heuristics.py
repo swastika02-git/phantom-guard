@@ -18,6 +18,24 @@ SUSPICIOUS_TLDS = {
     "ml", "cf", "ga", "tk"
 }
 
+# Curated multi-level second-level domains (ccSLDs), particularly across Indian (.in)
+# and selected regional registries.
+#
+# NOTE ON LIMITATIONS:
+# This is a focused, static list designed specifically for the Indian threat landscape
+# (.co.in, .gov.in, .org.in, .net.in, .nic.in, etc.) without requiring external PSL network fetches.
+# It does NOT represent the complete Mozilla Public Suffix List (PSL). Domains using unlisted
+# international multi-level suffixes (e.g., .com.br, .co.za) or private registry suffixes
+# (e.g., .github.io, .s3.amazonaws.com) will fall back to single-part TLD parsing.
+MULTI_LEVEL_PUBLIC_SUFFIXES = {
+    "co.in", "net.in", "org.in", "gov.in", "ac.in", "edu.in", "res.in",
+    "nic.in", "gen.in", "firm.in", "ind.in", "mil.in",
+    "co.uk", "gov.uk", "ac.uk", "org.uk", "ltd.uk",
+    "com.au", "net.au", "org.au", "gov.au", "edu.au",
+    "co.nz", "net.nz", "org.nz", "govt.nz",
+    "com.np", "org.np", "edu.np", "gov.np",
+}
+
 # High-value Indian brands frequently targeted in financial phishing
 TARGETED_INDIAN_BRANDS = {
     "sbi": ["sbi.co.in", "onlinesbi.sbi", "sbi.bank"],
@@ -51,6 +69,40 @@ SUSPICIOUS_PATH_KEYWORDS = {
 # Regex to detect IP literal hosts (e.g. 192.168.1.1 or 103.21.244.2)
 IP_LITERAL_REGEX = re.compile(r"^(\d{1,3}\.){3}\d{1,3}(:\d+)?$")
 
+def parse_registrable_domain(host: str) -> Tuple[str, str, List[str]]:
+    """
+    Parses a sanitized hostname into (registrable_domain, primary_domain_label, subdomains).
+    Correctly recognizes Indian and curated multi-level public suffixes like .co.in, .gov.in,
+    .org.in, and .net.in.
+    Examples:
+        'sbi.co.in' -> ('sbi.co.in', 'sbi', [])
+        'portal.sbi.co.in' -> ('sbi.co.in', 'sbi', ['portal'])
+        'deep.sub.hdfcbank.com' -> ('hdfcbank.com', 'hdfcbank', ['deep', 'sub'])
+
+    LIMITATIONS:
+    Operates on a curated static subset of ccSLDs focused on Indian registries.
+    It does not incorporate the dynamic, complete Mozilla Public Suffix List (PSL).
+    """
+    clean_host = host.rstrip(".")
+    parts = clean_host.split(".")
+    if len(parts) <= 1:
+        return clean_host, clean_host, []
+
+    # Check two-part public suffix first (e.g. co.in)
+    if len(parts) >= 3:
+        two_part_suffix = f"{parts[-2]}.{parts[-1]}"
+        if two_part_suffix in MULTI_LEVEL_PUBLIC_SUFFIXES:
+            primary_label = parts[-3]
+            registrable_domain = f"{primary_label}.{two_part_suffix}"
+            subdomains = parts[:-3]
+            return registrable_domain, primary_label, subdomains
+
+    # Single-part TLD (e.g. com, top, org, in)
+    primary_label = parts[-2]
+    registrable_domain = f"{primary_label}.{parts[-1]}"
+    subdomains = parts[:-2]
+    return registrable_domain, primary_label, subdomains
+
 def calculate_shannon_entropy(s: str) -> float:
     """Calculates the Shannon entropy of a string to detect randomized DGA domains."""
     if not s:
@@ -74,12 +126,15 @@ def analyze_url_offline(raw_url: str) -> AnalyzeURLResponse:
 
     parsed = urlparse(url_to_parse)
     netloc = parsed.netloc.lower()
-    host = netloc.split(":")[0]  # strip port
+    host = netloc.split(":")[0].rstrip(".")  # strip port and trailing dot
     path = parsed.path.lower()
     query = parsed.query.lower()
 
     indicators: List[URLIndicator] = []
     penalty = 0
+
+    # Parse registrable domain and subdomains using public suffix rules
+    registrable_domain, primary_label, subdomains = parse_registrable_domain(host)
 
     # 1. URL Shortener Detection
     if host in KNOWN_SHORTENERS:
@@ -127,8 +182,8 @@ def analyze_url_offline(raw_url: str) -> AnalyzeURLResponse:
             evidence=f".{tld}"
         ))
 
-    # 5. Excessive Subdomains
-    if len(domain_parts) > 3 and not host.endswith(".gov.in") and not host.endswith(".co.in"):
+    # 5. Excessive Subdomains (using actual parsed subdomain count)
+    if len(subdomains) >= 3:
         penalty += 25
         indicators.append(URLIndicator(
             type="excessive_subdomains",
@@ -139,10 +194,16 @@ def analyze_url_offline(raw_url: str) -> AnalyzeURLResponse:
         ))
 
     # 6. Brand Impersonation & Lookalike Detection
+    # Use strict token and hyphen boundary matching to prevent substring false-positives
+    # (e.g. 'usbid.org', 'asbinfo.com', 'transbima.com' must NOT trigger 'sbi')
     for brand, legit_domains in TARGETED_INDIAN_BRANDS.items():
-        if brand in host:
-            # Check if this host actually ends with any legitimate official domain
-            is_legit = any(host == dom or host.endswith("." + dom) for dom in legit_domains)
+        brand_pattern = rf"(?:^|[.-]){re.escape(brand)}(?:[.-]|$)"
+        if re.search(brand_pattern, host):
+            # Check if this host actually matches or belongs to a legitimate official domain
+            is_legit = any(
+                host == dom or host.endswith("." + dom) or registrable_domain == dom
+                for dom in legit_domains
+            )
             if not is_legit:
                 penalty += 50
                 indicators.append(URLIndicator(
@@ -177,17 +238,16 @@ def analyze_url_offline(raw_url: str) -> AnalyzeURLResponse:
             evidence="http://"
         ))
 
-    # 9. High Domain Entropy (DGA detection)
-    main_domain_label = domain_parts[-2] if len(domain_parts) >= 2 else domain_parts[0]
-    entropy = calculate_shannon_entropy(main_domain_label)
-    if len(main_domain_label) >= 8 and entropy > 3.8:
+    # 9. High Domain Entropy (DGA detection on primary registrable label)
+    entropy = calculate_shannon_entropy(primary_label)
+    if len(primary_label) >= 8 and entropy > 3.8:
         penalty += 20
         indicators.append(URLIndicator(
             type="high_entropy",
             name="High Domain Randomness (DGA Indicator)",
             description="The domain name exhibits high Shannon entropy, suggesting automated or algorithmic domain generation.",
             severity="medium",
-            evidence=f"Entropy: {entropy:.2f} for '{main_domain_label}'"
+            evidence=f"Entropy: {entropy:.2f} for '{primary_label}'"
         ))
 
     # Aggregated Score

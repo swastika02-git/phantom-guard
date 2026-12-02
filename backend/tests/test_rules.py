@@ -51,3 +51,18 @@ def test_hard_negative_dampener():
     # Legitimate format should have low or 0 net penalty
     assert penalty == 0
     assert len(flags) == 0
+
+def test_hindi_devanagari_boundary_rejection():
+    """Negative test: substrings embedded inside innocent Hindi words must NOT match."""
+    # 'अतुरंत' should not trigger 'तुरंत'
+    innocent_text = "यह अतुरंत प्रक्रिया नहीं है।"
+    flags, penalty = default_rule_evaluator.evaluate(innocent_text, "hi")
+    flag_ids = [f.id for f in flags]
+    assert "urgency_wraith" not in flag_ids
+
+def test_hindi_devanagari_positive_boundary_match():
+    """Positive test: genuine standalone Devanagari triggers must match correctly."""
+    trigger_text = "प्रिय ग्राहक, आपका बैंक खाता तुरंत बंद कर दिया जाएगा।"
+    flags, penalty = default_rule_evaluator.evaluate(trigger_text, "hi")
+    flag_ids = [f.id for f in flags]
+    assert "urgency_wraith" in flag_ids

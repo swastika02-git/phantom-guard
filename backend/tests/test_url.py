@@ -98,6 +98,59 @@ def test_legitimate_bank_url():
     assert res.verdict_level == "calm"
 
 
+def test_innocent_domains_do_not_falsely_trigger_brand_lookalike():
+    """
+    Regression test: domains that contain brand names as sub-strings
+    (e.g., 'usbid.org', 'transbima.com', 'asbinfo.com') must NOT be flagged
+    as SBI / RBI brand spoofing.
+    """
+    innocent_urls = [
+        "https://www.usbid.org/products",
+        "https://transbima.com/insurance/quote",
+        "https://asbinfo.com/about-us",
+    ]
+    for url in innocent_urls:
+        res = analyze_url_offline(url)
+        indicator_types = [ind.type for ind in res.indicators]
+        assert "brand_lookalike" not in indicator_types, (
+            f"False positive: {url} was incorrectly flagged as brand_lookalike"
+        )
+
+
+def test_indian_multilevel_tld_subdomain_handling():
+    """
+    Verify that domains under .co.in, .gov.in, .org.in, .net.in correctly identify
+    the registrable domain without treating the ccSLD as an ordinary subdomain.
+    """
+    from app.engine.url.heuristics import parse_registrable_domain
+
+    # 1. Direct parsing checks for Indian ccSLDs
+    reg, label, subs = parse_registrable_domain("portal.retail.sbi.co.in")
+    assert reg == "sbi.co.in"
+    assert label == "sbi"
+    assert subs == ["portal", "retail"]
+
+    reg, label, subs = parse_registrable_domain("myaadhaar.uidai.gov.in")
+    assert reg == "uidai.gov.in"
+    assert label == "uidai"
+    assert subs == ["myaadhaar"]
+
+    reg, label, subs = parse_registrable_domain("reports.rbi.org.in")
+    assert reg == "rbi.org.in"
+    assert label == "rbi"
+    assert subs == ["reports"]
+
+    reg, label, subs = parse_registrable_domain("gw.actcorp.net.in")
+    assert reg == "actcorp.net.in"
+    assert label == "actcorp"
+    assert subs == ["gw"]
+
+    # 2. Heuristic integration: 2 subdomains + registrable domain (sbi.co.in) -> should not trigger excessive_subdomains (needs >=3)
+    res = analyze_url_offline("https://retail.onlinesbi.sbi.co.in/portal")
+    indicator_types = [ind.type for ind in res.indicators]
+    assert "excessive_subdomains" not in indicator_types
+
+
 # ---------------------------------------------------------------------------
 # 6. SSRF safety invariant (structural test)
 # ---------------------------------------------------------------------------
@@ -144,18 +197,9 @@ def test_verdict_level_matches_score():
 
 
 # ---------------------------------------------------------------------------
-# 8. API endpoint test (skipped: TestClient hangs in this sandbox)
+# 8. API endpoint test
 # ---------------------------------------------------------------------------
 
-@pytest.mark.skip(
-    reason=(
-        "starlette 1.10 TestClient requires httpx2 which is not yet available "
-        "offline. The fallback httpx 0.28.1 TestClient hangs indefinitely on "
-        "Windows due to an anyio 4.x blocking-portal issue in this sandbox. "
-        "Equivalent logic is covered by unit tests above. "
-        "Re-enable once httpx2 is installable."
-    )
-)
 def test_url_api_endpoint():
     from fastapi.testclient import TestClient
     from app.main import app

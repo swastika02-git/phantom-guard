@@ -259,18 +259,9 @@ class TestOCRSuccessScenario:
 
 
 # ---------------------------------------------------------------------------
-# 5. API endpoint tests (skipped: TestClient hangs on Windows in this sandbox)
+# 5. API endpoint tests
 # ---------------------------------------------------------------------------
 
-@pytest.mark.skip(
-    reason=(
-        "starlette 1.10 TestClient requires httpx2 which is not yet available "
-        "offline. The fallback httpx 0.28.1 TestClient hangs indefinitely on "
-        "Windows due to an anyio 4.x blocking-portal issue in this sandbox. "
-        "The equivalent logic is fully covered by the unit tests above. "
-        "These API-level tests should be re-enabled once httpx2 is installable."
-    )
-)
 def test_image_api_endpoint_ocr_unavailable():
     """API: POST /api/v1/analyze/image returns ocr_unavailable when Tesseract absent."""
     from fastapi.testclient import TestClient
@@ -288,9 +279,6 @@ def test_image_api_endpoint_ocr_unavailable():
     assert data["tesseract_detected"] is False
 
 
-@pytest.mark.skip(
-    reason="starlette 1.10 TestClient / httpx2 not available offline. See above."
-)
 def test_image_api_endpoint_ocr_success():
     """API: POST /api/v1/analyze/image returns success with mocked Tesseract."""
     from fastapi.testclient import TestClient

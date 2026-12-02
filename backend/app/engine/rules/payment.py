@@ -7,8 +7,8 @@ PAYMENT_PATTERNS = [
     r"\b((?:pay|send|deposit)\s+(?:rs\.?|inr|₹)\s*\d+|registration\s+fees?|processing\s+charges?|activation\s+fee|scan\s+(?:this\s+)?qr\s+to\s+receive|enter\s+upi\s+pin\s+to\s+credit)\b",
     # Hinglish patterns
     r"\b(registration\s+fee\s+(?:bhejo|karo|do)|paise\s+bhejo|pehle\s+₹\s*\d+\s+pay\s+karo|advance\s+fee|qr\s+scan\s+karke\s+paise\s+lo)\b",
-    # Hindi Devanagari patterns
-    r"(रजिस्ट्रेशन\s+फीस|पंजीकरण\s+शुल्क|पैसे\s+भेजें|क्यूआर\s+कोड\s+स्कैन\s+करें|एडवांस\s+चार्ज)",
+    # Hindi Devanagari patterns with Unicode-aware character boundaries
+    r"(?<![\w\u0900-\u097F])(रजिस्ट्रेशन\s+फीस|पंजीकरण\s+शुल्क|पैसे\s+भेजें|क्यूआर\s+कोड\s+स्कैन\s+करें|एडवांस\s+चार्ज)(?![\w\u0900-\u097F])",
 ]
 
 COMBINED_PAYMENT_REGEX = re.compile("|".join(PAYMENT_PATTERNS), re.IGNORECASE)
