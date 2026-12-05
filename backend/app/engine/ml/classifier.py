@@ -15,8 +15,20 @@ class ScamMLClassifier:
 
     def _load_model(self):
         current_dir = os.path.dirname(os.path.abspath(__file__))
-        # Location in ml/models/ relative to backend/app/engine/ml
-        models_dir = os.path.abspath(os.path.join(current_dir, "..", "..", "..", "..", "ml", "models"))
+        # Support both Docker (/app/app/engine/ml -> /app/ml/models)
+        # and local repo layout (backend/app/engine/ml -> ml/models)
+        candidate_dirs = [
+            os.path.abspath(os.path.join(current_dir, "..", "..", "..", "ml", "models")),
+            os.path.abspath(os.path.join(current_dir, "..", "..", "..", "..", "ml", "models")),
+        ]
+        models_dir = next(
+            (
+                d for d in candidate_dirs
+                if os.path.exists(os.path.join(d, "vectorizer.joblib"))
+                and os.path.exists(os.path.join(d, "classifier.joblib"))
+            ),
+            candidate_dirs[0],
+        )
         vec_path = os.path.join(models_dir, "vectorizer.joblib")
         clf_path = os.path.join(models_dir, "classifier.joblib")
 

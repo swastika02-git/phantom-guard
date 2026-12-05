@@ -1,4 +1,5 @@
 import logging
+import os
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.base import BaseHTTPMiddleware
@@ -20,12 +21,19 @@ app = FastAPI(
 )
 
 # Strict CORS configuration
-ALLOWED_ORIGINS = [
+DEFAULT_LOCAL_ORIGINS = [
     "http://localhost:5173",
     "http://127.0.0.1:5173",
     "http://localhost:4173",
     "http://127.0.0.1:4173",
 ]
+
+_env_origins = [
+    origin.strip()
+    for origin in os.getenv("ALLOWED_ORIGINS", "").split(",")
+    if origin.strip() and origin.strip() != "*"
+]
+ALLOWED_ORIGINS = list(dict.fromkeys([*DEFAULT_LOCAL_ORIGINS, *_env_origins]))
 
 app.add_middleware(
     CORSMiddleware,
